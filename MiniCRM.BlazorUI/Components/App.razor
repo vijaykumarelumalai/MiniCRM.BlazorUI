@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <ResourcePreloader />
+    <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
+    <!-- Radzen Theme Link (Defaulting to dark, matching the seed settings) -->
+    <link id="theme-link" rel="stylesheet" href="_content/Radzen.Blazor/css/dark.css" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["MiniCRM.BlazorUI.styles.css"]" />
+    <ImportMap />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+
+<body>
+    <Routes @rendermode="InteractiveServer" />
+    <ReconnectModal />
+    
+    <!-- Radzen Script -->
+    <script src="_content/Radzen.Blazor/Radzen.Blazor.js"></script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    
+    <!-- Dynamic Theme Switcher script -->
+    <script>
+        window.setTheme = function (themeName) {
+            var themeLink = document.getElementById('theme-link');
+            if (themeLink) {
+                themeLink.href = '_content/Radzen.Blazor/css/' + themeName.toLowerCase() + '.css';
+            }
+        };
+    </script>
+</body>
+
+</html>

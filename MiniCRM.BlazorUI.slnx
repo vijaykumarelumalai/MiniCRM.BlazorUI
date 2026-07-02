@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="MiniCRM.BlazorUI/MiniCRM.BlazorUI.csproj" />
+  <Project Path="MiniCRM.Shared/MiniCRM.Shared.csproj" />
+</Solution>

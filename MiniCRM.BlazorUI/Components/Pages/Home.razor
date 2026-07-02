@@ -1,0 +1,413 @@
+@page "/"
+@inject ILeadClientService LeadService
+@inject ICustomerClientService CustomerService
+@inject IScheduledTaskClientService TaskService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<RadzenText TextStyle="TextStyle.H4" Style="font-weight: 700; margin-bottom: 24px;">Dashboard</RadzenText>
+
+<LoadingSpinner IsLoading="@_isLoading" Message="Loading dashboard analytics..." />
+
+@if (!_isLoading)
+{
+    <!-- Stat Cards -->
+    <RadzenRow Style="margin-bottom: 24px;">
+        <RadzenColumn Size="12" SizeMD="6" SizeLG="3">
+            <CardComponent Title="Total Leads" Value="@_totalLeads.ToString()" Icon="assignment" BgColor="var(--rz-info)" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6" SizeLG="3">
+            <CardComponent Title="Total Customers" Value="@_totalCustomers.ToString()" Icon="people" BgColor="var(--rz-success)" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6" SizeLG="3">
+            <CardComponent Title="Converted Leads" Value="@_convertedLeads.ToString()" Icon="check_circle" BgColor="var(--rz-primary)" />
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeMD="6" SizeLG="3">
+            <CardComponent Title="Today's Leads" Value="@_todaysLeads.ToString()" Icon="today" BgColor="var(--rz-warning)" />
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- Charts Row -->
+    <RadzenRow Style="margin-bottom: 24px;">
+        <!-- Lead Status Donut Chart -->
+        <RadzenColumn Size="12" SizeLG="6">
+            <RadzenCard Style="border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); height: 100%;">
+                <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 20px;">Leads by Status</RadzenText>
+                @if (_statusChartData.Any())
+                {
+                    <RadzenChart Style="height: 300px;">
+                        <RadzenDonutSeries Data="@_statusChartData" CategoryProperty="Status" ValueProperty="Count" Title="Leads" Fills="@_donutChartFills" />
+                    </RadzenChart>
+                }
+                else
+                {
+                    <div style="height: 300px; display: flex; align-items: center; justify-content: center;">
+                        <RadzenText Style="color: var(--rz-text-secondary-color);">No lead data available</RadzenText>
+                    </div>
+                }
+            </RadzenCard>
+        </RadzenColumn>
+
+        <!-- Customer Registrations Column Chart -->
+        <RadzenColumn Size="12" SizeLG="6">
+            <RadzenCard Style="border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); height: 100%;">
+                <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 20px;">Monthly New Customers</RadzenText>
+                @if (_monthlyChartData.Any())
+                {
+                    <RadzenChart Style="height: 300px;">
+                        <RadzenColumnSeries Data="@_monthlyChartData" CategoryProperty="Month" ValueProperty="Count" Title="New Customers" LineType="LineType.Dashed" />
+                        <RadzenCategoryAxis Padding="20" />
+                        <RadzenValueAxis Min="0" Step="1">
+                            <RadzenGridLines Visible="true" />
+                        </RadzenValueAxis>
+                    </RadzenChart>
+                }
+                else
+                {
+                    <div style="height: 300px; display: flex; align-items: center; justify-content: center;">
+                        <RadzenText Style="color: var(--rz-text-secondary-color);">No customer data available</RadzenText>
+                    </div>
+                }
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- Recent Lists Row -->
+    <RadzenRow>
+        <!-- Recent Leads Grid -->
+        <RadzenColumn Size="12" SizeLG="6">
+            <RadzenCard Style="border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02);">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Style="margin-bottom: 15px;">
+                    <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin: 0;">Recent Leads</RadzenText>
+                    <RadzenButton Text="View All" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Icon="arrow_forward" Click="@(() => NavTo("leads"))" />
+                </RadzenStack>
+
+                <RadzenDataGrid Data="@_recentLeads" TItem="LeadDto" AllowPaging="false" AllowSorting="false" Density="Density.Compact" Style="border-radius: 8px;">
+                    <Columns>
+                        <RadzenDataGridColumn Property="LeadNumber" Title="Number" Width="100px" />
+                        <RadzenDataGridColumn Property="Name" Title="Name" />
+                        <RadzenDataGridColumn Property="Company" Title="Company" />
+                        <RadzenDataGridColumn Property="Status" Title="Status" Width="120px">
+                            <Template Context="lead">
+                                @switch (lead.Status)
+                                {
+                                    case LeadStatus.New:
+                                        <RadzenBadge Text="New" BadgeStyle="BadgeStyle.Info" />
+                                        break;
+                                    case LeadStatus.Contacted:
+                                        <RadzenBadge Text="Contacted" BadgeStyle="BadgeStyle.Warning" />
+                                        break;
+                                    case LeadStatus.Qualified:
+                                        <RadzenBadge Text="Qualified" BadgeStyle="BadgeStyle.Success" />
+                                        break;
+                                    case LeadStatus.Lost:
+                                        <RadzenBadge Text="Lost" BadgeStyle="BadgeStyle.Danger" />
+                                        break;
+                                    case LeadStatus.Converted:
+                                        <RadzenBadge Text="Converted" BadgeStyle="BadgeStyle.Primary" />
+                                        break;
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenColumn>
+
+        <!-- Recent Customers Grid -->
+        <RadzenColumn Size="12" SizeLG="6">
+            <RadzenCard Style="border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02);">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Style="margin-bottom: 15px;">
+                    <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin: 0;">Recent Customers</RadzenText>
+                    <RadzenButton Text="View All" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Icon="arrow_forward" Click="@(() => NavTo("customers"))" />
+                </RadzenStack>
+
+                <RadzenDataGrid Data="@_recentCustomers" TItem="CustomerDto" AllowPaging="false" AllowSorting="false" Density="Density.Compact" Style="border-radius: 8px;">
+                    <Columns>
+                        <RadzenDataGridColumn Property="CustomerNumber" Title="Number" Width="100px" />
+                        <RadzenDataGridColumn Property="Name" Title="Name" />
+                        <RadzenDataGridColumn Property="Company" Title="Company" />
+                        <RadzenDataGridColumn Property="CustomerType" Title="Type" Width="120px">
+                            <Template Context="customer">
+                                @if (customer.CustomerType == CustomerType.Corporate)
+                                {
+                                    <RadzenBadge Text="Corporate" BadgeStyle="BadgeStyle.Success" />
+                                }
+                                else
+                                {
+                                    <RadzenBadge Text="Individual" BadgeStyle="BadgeStyle.Light" />
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- Tasks Row -->
+    <RadzenRow Style="margin-bottom: 24px;">
+        <RadzenColumn Size="12">
+            <RadzenCard Style="border-radius: 12px; padding: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.02);">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Style="margin-bottom: 20px;">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="10px">
+                        <RadzenIcon Icon="event_note" Style="font-size: 28px; color: var(--rz-primary);" />
+                        <RadzenText TextStyle="TextStyle.H5" Style="font-weight: 700; margin: 0;">Follow-up Schedule</RadzenText>
+                    </RadzenStack>
+                    <RadzenButton Icon="add" Text="Schedule Task" ButtonStyle="ButtonStyle.Primary" Click="@OpenTaskScheduler" Style="border-radius: 6px;" />
+                </RadzenStack>
+
+                <RadzenRow Gap="1.5rem">
+                    <!-- Overdue Tasks -->
+                    <RadzenColumn Size="12" SizeLG="6">
+                        <RadzenCard Style="background-color: #fff8f8; border: 1px solid #ffebeb; border-radius: 8px; padding: 16px; height: 100%;">
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="6px" Style="margin-bottom: 12px;">
+                                <RadzenIcon Icon="warning" Style="color: var(--rz-danger);" />
+                                <RadzenText TextStyle="TextStyle.Subtitle1" Style="font-weight: 600; color: var(--rz-danger); margin: 0;">Overdue Tasks (@_overdueTasks.Count())</RadzenText>
+                            </RadzenStack>
+
+                            @if (!_overdueTasks.Any())
+                            {
+                                <div style="padding: 24px; text-align: center; color: var(--rz-text-secondary-color);">
+                                    <RadzenIcon Icon="check_circle" Style="font-size: 36px; color: var(--rz-success); margin-bottom: 8px;" />
+                                    <div>All caught up! No overdue tasks.</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <RadzenStack Gap="10px" Style="max-height: 350px; overflow-y: auto; padding-right: 4px;">
+                                    @foreach (var task in _overdueTasks)
+                                    {
+                                        <RadzenCard Style="padding: 12px; border-radius: 6px; border: 1px solid #ffd6d6; box-shadow: none;">
+                                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween">
+                                                <RadzenStack Gap="4px" Style="max-width: 75%;">
+                                                    <RadzenText TextStyle="TextStyle.Subtitle2" Style="font-weight: 600; margin: 0;">@task.Title</RadzenText>
+                                                    <RadzenStack Orientation="Orientation.Horizontal" Gap="8px" AlignItems="AlignItems.Center">
+                                                        <RadzenIcon Icon="schedule" Style="font-size: 14px; color: var(--rz-danger);" />
+                                                        <span style="color: var(--rz-danger); font-size: 0.8rem; font-weight: 500;">Due: @task.DueDate.ToLocalTime().ToString("g")</span>
+                                                    </RadzenStack>
+                                                    @if (task.LeadId.HasValue)
+                                                    {
+                                                        <div style="font-size: 0.75rem; color: var(--rz-text-secondary-color);">
+                                                            Associated Lead: <a href="leads" style="font-weight: 500;">@task.LeadName (@task.LeadNumber)</a>
+                                                        </div>
+                                                    }
+                                                    else if (task.CustomerId.HasValue)
+                                                    {
+                                                        <div style="font-size: 0.75rem; color: var(--rz-text-secondary-color);">
+                                                            Associated Customer: <a href="customers" style="font-weight: 500;">@task.CustomerName (@task.CustomerNumber)</a>
+                                                        </div>
+                                                    }
+                                                </RadzenStack>
+                                                <RadzenButton Icon="check" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Medium" Click="@(() => CompleteTask(task.Id))" Tooltip="Mark Completed" Style="border-radius: 50%; padding: 0; width: 36px; height: 36px;" />
+                                            </RadzenStack>
+                                        </RadzenCard>
+                                    }
+                                </RadzenStack>
+                            }
+                        </RadzenCard>
+                    </RadzenColumn>
+
+                    <!-- Upcoming Tasks -->
+                    <RadzenColumn Size="12" SizeLG="6">
+                        <RadzenCard Style="background-color: #f7f9fc; border: 1px solid #eef2f7; border-radius: 8px; padding: 16px; height: 100%;">
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="6px" Style="margin-bottom: 12px;">
+                                <RadzenIcon Icon="today" Style="color: var(--rz-info);" />
+                                <RadzenText TextStyle="TextStyle.Subtitle1" Style="font-weight: 600; color: var(--rz-info); margin: 0;">Upcoming Follow-ups (@_upcomingTasks.Count())</RadzenText>
+                            </RadzenStack>
+
+                            @if (!_upcomingTasks.Any())
+                            {
+                                <div style="padding: 24px; text-align: center; color: var(--rz-text-secondary-color);">
+                                    <RadzenIcon Icon="info" Style="font-size: 36px; color: var(--rz-info); margin-bottom: 8px;" />
+                                    <div>No upcoming tasks scheduled.</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <RadzenStack Gap="10px" Style="max-height: 350px; overflow-y: auto; padding-right: 4px;">
+                                    @foreach (var task in _upcomingTasks)
+                                    {
+                                        <RadzenCard Style="padding: 12px; border-radius: 6px; border: 1px solid #e2e8f0; box-shadow: none;">
+                                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween">
+                                                <RadzenStack Gap="4px" Style="max-width: 75%;">
+                                                    <RadzenText TextStyle="TextStyle.Subtitle2" Style="font-weight: 600; margin: 0;">@task.Title</RadzenText>
+                                                    <RadzenStack Orientation="Orientation.Horizontal" Gap="8px" AlignItems="AlignItems.Center">
+                                                        <RadzenIcon Icon="schedule" Style="font-size: 14px; color: var(--rz-text-secondary-color);" />
+                                                        <span style="color: var(--rz-text-secondary-color); font-size: 0.8rem;">Due: @task.DueDate.ToLocalTime().ToString("g")</span>
+                                                    </RadzenStack>
+                                                    @if (task.LeadId.HasValue)
+                                                    {
+                                                        <div style="font-size: 0.75rem; color: var(--rz-text-secondary-color);">
+                                                            Associated Lead: <a href="leads" style="font-weight: 500;">@task.LeadName (@task.LeadNumber)</a>
+                                                        </div>
+                                                    }
+                                                    else if (task.CustomerId.HasValue)
+                                                    {
+                                                        <div style="font-size: 0.75rem; color: var(--rz-text-secondary-color);">
+                                                            Associated Customer: <a href="customers" style="font-weight: 500;">@task.CustomerName (@task.CustomerNumber)</a>
+                                                        </div>
+                                                    }
+                                                </RadzenStack>
+                                                <RadzenButton Icon="check" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Medium" Click="@(() => CompleteTask(task.Id))" Tooltip="Mark Completed" Style="border-radius: 50%; padding: 0; width: 36px; height: 36px;" />
+                                            </RadzenStack>
+                                        </RadzenCard>
+                                    }
+                                </RadzenStack>
+                            }
+                        </RadzenCard>
+                    </RadzenColumn>
+                </RadzenRow>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+}
+
+@code {
+    [Inject]
+    private NavigationManager NavigationManager { get; set; } = default!;
+
+    private bool _isLoading = true;
+    private int _totalLeads;
+    private int _totalCustomers;
+    private int _convertedLeads;
+    private int _todaysLeads;
+
+    private IEnumerable<LeadDto> _recentLeads = [];
+    private IEnumerable<CustomerDto> _recentCustomers = [];
+    private IEnumerable<ScheduledTaskDto> _overdueTasks = [];
+    private IEnumerable<ScheduledTaskDto> _upcomingTasks = [];
+
+    private List<StatusChartItem> _statusChartData = [];
+    private List<MonthlyChartItem> _monthlyChartData = [];
+
+    private readonly string[] _donutChartFills = ["var(--rz-info)", "var(--rz-warning)", "var(--rz-success)", "var(--rz-danger)", "var(--rz-primary)"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var leadsTask = LeadService.GetAllLeadsAsync();
+            var customersTask = CustomerService.GetAllCustomersAsync();
+            var overdueTasksTask = TaskService.GetOverdueTasksAsync();
+            var upcomingTasksTask = TaskService.GetUpcomingTasksAsync();
+
+            await Task.WhenAll(leadsTask, customersTask, overdueTasksTask, upcomingTasksTask);
+
+            var leads = leadsTask.Result.ToList();
+            var customers = customersTask.Result.ToList();
+            
+            _overdueTasks = overdueTasksTask.Result.ToList();
+            _upcomingTasks = upcomingTasksTask.Result.ToList();
+
+            // Stats calculations
+            _totalLeads = leads.Count;
+            _totalCustomers = customers.Count;
+            _convertedLeads = leads.Count(l => l.Status == LeadStatus.Converted);
+            _todaysLeads = leads.Count(l => l.CreatedDate.Date == DateTime.UtcNow.Date);
+
+            // Recent items
+            _recentLeads = leads.OrderByDescending(l => l.CreatedDate).Take(5);
+            _recentCustomers = customers.OrderByDescending(c => c.CreatedDate).Take(5);
+
+            // Chart data: Leads by Status
+            _statusChartData = leads
+                .GroupBy(l => l.Status)
+                .Select(g => new StatusChartItem { Status = g.Key.ToString(), Count = g.Count() })
+                .ToList();
+
+            // Chart data: Monthly New Customers (grouped by MMM yyyy)
+            _monthlyChartData = customers
+                .GroupBy(c => c.CreatedDate.ToString("MMM yyyy"))
+                .Select(g => new MonthlyChartItem { Month = g.Key, Count = g.Count() })
+                // Simple sort order approximation: just take the order from the dates
+                .ToList();
+        }
+        catch (Exception)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "API Communication Error",
+                Detail = "Could not fetch dashboard metrics. Check if API is running.",
+                Duration = 4000
+            });
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void NavTo(string page)
+    {
+        NavigationManager.NavigateTo(page);
+    }
+
+    private async Task LoadTasksOnly()
+    {
+        try
+        {
+            _overdueTasks = await TaskService.GetOverdueTasksAsync();
+            _upcomingTasks = await TaskService.GetUpcomingTasksAsync();
+            StateHasChanged();
+        }
+        catch (Exception)
+        {
+            // Silently fail or ignore task load errors during active session refresh
+        }
+    }
+
+    private async Task OpenTaskScheduler()
+    {
+        var result = await DialogService.OpenAsync<TaskDialog>("Schedule Follow-up Task",
+            new Dictionary<string, object?>(),
+            new DialogOptions { Width = "500px", Resizable = false, Draggable = false });
+
+        if (result == true)
+        {
+            await LoadTasksOnly();
+        }
+    }
+
+    private async Task CompleteTask(int taskId)
+    {
+        try
+        {
+            var success = await TaskService.CompleteTaskAsync(taskId);
+            if (success)
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Success,
+                    Summary = "Task Completed",
+                    Detail = "Follow-up task marked as complete",
+                    Duration = 3000
+                });
+                await LoadTasksOnly();
+            }
+        }
+        catch (Exception)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error",
+                Detail = "Failed to complete task",
+                Duration = 4000
+            });
+        }
+    }
+
+    public class StatusChartItem
+    {
+        public string Status { get; set; } = string.Empty;
+        public int Count { get; set; }
+    }
+
+    public class MonthlyChartItem
+    {
+        public string Month { get; set; } = string.Empty;
+        public int Count { get; set; }
+    }
+}

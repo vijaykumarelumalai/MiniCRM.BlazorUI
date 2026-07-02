@@ -1,0 +1,28 @@
+<div style="background-color: var(--rz-grid-selected-background-color); border: 1px solid var(--rz-border-color); border-radius: 8px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
+    <RadzenStack Gap="12px">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Style="border-bottom: 1px solid var(--rz-border-color); padding-bottom: 8px; margin-bottom: 4px;">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="6px">
+                <RadzenIcon Icon="filter_list" Style="font-size: 20px; color: var(--rz-primary);" />
+                <RadzenText TextStyle="TextStyle.Subtitle2" Style="font-weight: 600; margin: 0;">Filters</RadzenText>
+            </RadzenStack>
+            @if (ShowClearButton && OnClear.HasDelegate)
+            {
+                <RadzenButton Text="Clear Filters" Icon="clear_all" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="OnClear" Style="border-radius: 4px;" />
+            }
+        </RadzenStack>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px;">
+            @ChildContent
+        </div>
+    </RadzenStack>
+</div>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public bool ShowClearButton { get; set; } = false;
+
+    [Parameter]
+    public EventCallback OnClear { get; set; }
+}

@@ -1,0 +1,153 @@
+@inject ICustomerClientService CustomerService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<RadzenTemplateForm TItem="FormModel" Data="@_model" Submit="OnSubmit">
+    <RadzenStack Gap="1.5rem">
+        <!-- Name -->
+        <RadzenStack Gap="0.5rem">
+            <RadzenLabel Text="Name" Component="Name" Style="font-weight: 500;" />
+            <RadzenTextBox @bind-Value="@_model.Name" Name="Name" Style="width: 100%; border-radius: 6px;" />
+            <RadzenRequiredValidator Component="Name" Text="Name is required" Style="position: absolute;" />
+            <RadzenLengthValidator Component="Name" Max="100" Text="Name cannot exceed 100 characters" Style="position: absolute;" />
+        </RadzenStack>
+
+        <!-- Company -->
+        <RadzenStack Gap="0.5rem">
+            <RadzenLabel Text="Company" Component="Company" Style="font-weight: 500;" />
+            <RadzenTextBox @bind-Value="@_model.Company" Name="Company" Style="width: 100%; border-radius: 6px;" />
+            <RadzenRequiredValidator Component="Company" Text="Company is required" Style="position: absolute;" />
+            <RadzenLengthValidator Component="Company" Max="100" Text="Company cannot exceed 100 characters" Style="position: absolute;" />
+        </RadzenStack>
+
+        <RadzenRow>
+            <!-- Email -->
+            <RadzenColumn Size="12" SizeMD="6">
+                <RadzenStack Gap="0.5rem">
+                    <RadzenLabel Text="Email" Component="Email" Style="font-weight: 500;" />
+                    <RadzenTextBox @bind-Value="@_model.Email" Name="Email" Style="width: 100%; border-radius: 6px;" />
+                    <RadzenRequiredValidator Component="Email" Text="Email is required" Style="position: absolute;" />
+                    <RadzenEmailValidator Component="Email" Text="Provide a valid email address" Style="position: absolute;" />
+                    <RadzenLengthValidator Component="Email" Max="100" Text="Email cannot exceed 100 characters" Style="position: absolute;" />
+                </RadzenStack>
+            </RadzenColumn>
+
+            <!-- Phone -->
+            <RadzenColumn Size="12" SizeMD="6">
+                <RadzenStack Gap="0.5rem">
+                    <RadzenLabel Text="Phone" Component="Phone" Style="font-weight: 500;" />
+                    <RadzenTextBox @bind-Value="@_model.Phone" Name="Phone" Style="width: 100%; border-radius: 6px;" />
+                    <RadzenRequiredValidator Component="Phone" Text="Phone number is required" Style="position: absolute;" />
+                    <RadzenLengthValidator Component="Phone" Max="20" Text="Phone number cannot exceed 20 characters" Style="position: absolute;" />
+                </RadzenStack>
+            </RadzenColumn>
+        </RadzenRow>
+
+        <!-- Customer Type -->
+        <RadzenStack Gap="0.5rem">
+            <RadzenLabel Text="Customer Type" Component="CustomerType" Style="font-weight: 500;" />
+            <RadzenDropDown TValue="CustomerType" @bind-Value="@_model.CustomerType" Data="@(Enum.GetValues(typeof(CustomerType)))" Name="CustomerType" Style="width: 100%; border-radius: 6px;" />
+        </RadzenStack>
+
+        <!-- Actions -->
+        <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="12px" Style="margin-top: 10px;">
+            <RadzenButton Text="Cancel" Click="@(() => DialogService.Close(false))" ButtonStyle="ButtonStyle.Light" Style="border-radius: 6px; min-width: 90px;" />
+            <RadzenButton Text="Save" ButtonType="ButtonType.Submit" ButtonStyle="ButtonStyle.Primary" Style="border-radius: 6px; min-width: 90px;" />
+        </RadzenStack>
+    </RadzenStack>
+</RadzenTemplateForm>
+
+@code {
+    [Parameter]
+    public int CustomerId { get; set; }
+
+    private FormModel _model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CustomerId > 0)
+        {
+            var customer = await CustomerService.GetCustomerByIdAsync(CustomerId);
+            if (customer != null)
+            {
+                _model = new FormModel
+                {
+                    Name = customer.Name,
+                    Company = customer.Company,
+                    Email = customer.Email,
+                    Phone = customer.Phone,
+                    CustomerType = customer.CustomerType
+                };
+            }
+        }
+    }
+
+    private async Task OnSubmit()
+    {
+        try
+        {
+            if (CustomerId == 0)
+            {
+                // Create
+                var dto = new CreateCustomerDto
+                {
+                    Name = _model.Name,
+                    Company = _model.Company,
+                    Email = _model.Email,
+                    Phone = _model.Phone,
+                    CustomerType = _model.CustomerType
+                };
+                await CustomerService.CreateCustomerAsync(dto);
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Success,
+                    Summary = "Customer Created",
+                    Detail = "Successfully created new customer record.",
+                    Duration = 3000
+                });
+            }
+            else
+            {
+                // Update
+                var dto = new UpdateCustomerDto
+                {
+                    Id = CustomerId,
+                    Name = _model.Name,
+                    Company = _model.Company,
+                    Email = _model.Email,
+                    Phone = _model.Phone,
+                    CustomerType = _model.CustomerType
+                };
+                await CustomerService.UpdateCustomerAsync(dto);
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Success,
+                    Summary = "Customer Updated",
+                    Detail = "Successfully updated customer details.",
+                    Duration = 3000
+                });
+            }
+
+            DialogService.Close(true);
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Operation Failed",
+                Detail = ex.Message,
+                Duration = 4000
+            });
+        }
+    }
+
+    public class FormModel
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Company { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public CustomerType CustomerType { get; set; } = CustomerType.Individual;
+    }
+}

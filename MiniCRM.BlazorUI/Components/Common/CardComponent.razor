@@ -1,0 +1,25 @@
+<RadzenCard Style="padding: 20px; border-radius: 12px; height: 100%; box-shadow: 0 4px 20px 0 rgba(0,0,0,0.05); background: linear-gradient(135deg, var(--rz-background-color) 0%, var(--rz-grid-selected-background-color) 100%); border: 1px solid var(--rz-border-color);">
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween">
+        <RadzenStack Gap="4px">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Style="color: var(--rz-text-secondary-color); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">@Title</RadzenText>
+            <RadzenText TextStyle="TextStyle.H4" Style="font-weight: 700; margin: 0;">@Value</RadzenText>
+        </RadzenStack>
+        <div style="background-color: @BgColor; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+            <RadzenIcon Icon="@Icon" Style="font-size: 24px; color: #ffffff;" />
+        </div>
+    </RadzenStack>
+</RadzenCard>
+
+@code {
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Value { get; set; } = "0";
+
+    [Parameter]
+    public string Icon { get; set; } = "info";
+
+    [Parameter]
+    public string BgColor { get; set; } = "var(--rz-primary)";
+}

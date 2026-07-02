@@ -1,0 +1,164 @@
+@inject IScheduledTaskClientService TaskService
+@inject ILeadClientService LeadService
+@inject ICustomerClientService CustomerService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<RadzenTemplateForm TItem="FormModel" Data="@_model" Submit="OnSubmit">
+    <RadzenStack Gap="1.5rem">
+        <!-- Title -->
+        <RadzenStack Gap="0.5rem">
+            <RadzenLabel Text="Task Title" Component="Title" Style="font-weight: 500;" />
+            <RadzenTextBox @bind-Value="@_model.Title" Name="Title" Style="width: 100%; border-radius: 6px;" />
+            <RadzenRequiredValidator Component="Title" Text="Title is required" Style="position: absolute;" />
+            <RadzenLengthValidator Component="Title" Max="200" Text="Title cannot exceed 200 characters" Style="position: absolute;" />
+        </RadzenStack>
+
+        <!-- Due Date -->
+        <RadzenStack Gap="0.5rem">
+            <RadzenLabel Text="Due Date & Time" Component="DueDate" Style="font-weight: 500;" />
+            <RadzenDatePicker @bind-Value="@_model.DueDate" Name="DueDate" ShowTime="true" HourFormat="12" DateFormat="MM/dd/yyyy h:mm tt" Style="width: 100%; border-radius: 6px;" />
+            <RadzenRequiredValidator Component="DueDate" Text="Due Date is required" Style="position: absolute;" />
+        </RadzenStack>
+
+        <!-- Association Selection -->
+        <RadzenStack Gap="0.5rem">
+            <RadzenLabel Text="Associate with" Style="font-weight: 500;" />
+            <RadzenSelectBar TValue="string" @bind-Value="@_associationType" Change="@OnAssociationTypeChange" Style="margin-bottom: 0.5rem;">
+                <Items>
+                    <RadzenSelectBarItem Text="General" Value="@("General")" />
+                    <RadzenSelectBarItem Text="Lead" Value="@("Lead")" />
+                    <RadzenSelectBarItem Text="Customer" Value="@("Customer")" />
+                </Items>
+            </RadzenSelectBar>
+        </RadzenStack>
+
+        @if (_associationType == "Lead")
+        {
+            <!-- Lead Dropdown -->
+            <RadzenStack Gap="0.5rem">
+                <RadzenLabel Text="Select Lead" Component="LeadId" Style="font-weight: 500;" />
+                <RadzenDropDown TValue="int?" @bind-Value="@_model.LeadId" Data="@_leads" TextProperty="DisplayName" ValueProperty="Id" Placeholder="Choose a Lead..." Name="LeadId" Style="width: 100%; border-radius: 6px;" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" />
+                @if (_model.LeadId == null)
+                {
+                     <span style="color: var(--rz-danger); font-size: 0.8rem; position: absolute;">Please select a lead</span>
+                }
+            </RadzenStack>
+        }
+        else if (_associationType == "Customer")
+        {
+            <!-- Customer Dropdown -->
+            <RadzenStack Gap="0.5rem">
+                <RadzenLabel Text="Select Customer" Component="CustomerId" Style="font-weight: 500;" />
+                <RadzenDropDown TValue="int?" @bind-Value="@_model.CustomerId" Data="@_customers" TextProperty="DisplayName" ValueProperty="Id" Placeholder="Choose a Customer..." Name="CustomerId" Style="width: 100%; border-radius: 6px;" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" />
+                @if (_model.CustomerId == null)
+                {
+                     <span style="color: var(--rz-danger); font-size: 0.8rem; position: absolute;">Please select a customer</span>
+                }
+            </RadzenStack>
+        }
+
+        <!-- Buttons -->
+        <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="1rem" Style="margin-top: 1rem;">
+            <RadzenButton ButtonType="ButtonType.Button" Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(false))" Style="border-radius: 6px;" />
+            <RadzenButton ButtonType="ButtonType.Submit" Text="Schedule" ButtonStyle="ButtonStyle.Primary" Style="border-radius: 6px;" Disabled="@IsSubmitDisabled()" />
+        </RadzenStack>
+    </RadzenStack>
+</RadzenTemplateForm>
+
+@code {
+    [Parameter] public int? PreselectedLeadId { get; set; }
+    [Parameter] public int? PreselectedCustomerId { get; set; }
+
+    private FormModel _model = new();
+    private string _associationType = "General";
+    
+    private List<DropdownItem> _leads = [];
+    private List<DropdownItem> _customers = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _model.DueDate = DateTime.Today.AddDays(1).AddHours(9); // Default tomorrow 9 AM
+
+        if (PreselectedLeadId.HasValue)
+        {
+            _associationType = "Lead";
+            _model.LeadId = PreselectedLeadId;
+        }
+        else if (PreselectedCustomerId.HasValue)
+        {
+            _associationType = "Customer";
+            _model.CustomerId = PreselectedCustomerId;
+        }
+
+        // Fetch dropdown options asynchronously
+        var leadsResult = await LeadService.GetAllLeadsAsync();
+        _leads = leadsResult.Select(l => new DropdownItem { Id = l.Id, DisplayName = $"{l.Name} ({l.LeadNumber})" }).ToList();
+
+        var customersResult = await CustomerService.GetAllCustomersAsync();
+        _customers = customersResult.Select(c => new DropdownItem { Id = c.Id, DisplayName = $"{c.Name} ({c.CustomerNumber})" }).ToList();
+    }
+
+    private void OnAssociationTypeChange()
+    {
+        _model.LeadId = null;
+        _model.CustomerId = null;
+    }
+
+    private bool IsSubmitDisabled()
+    {
+        if (_associationType == "Lead" && _model.LeadId == null) return true;
+        if (_associationType == "Customer" && _model.CustomerId == null) return true;
+        return false;
+    }
+
+    private async Task OnSubmit()
+    {
+        try
+        {
+            var dto = new CreateScheduledTaskDto
+            {
+                Title = _model.Title,
+                DueDate = _model.DueDate,
+                LeadId = _associationType == "Lead" ? _model.LeadId : null,
+                CustomerId = _associationType == "Customer" ? _model.CustomerId : null
+            };
+
+            await TaskService.CreateTaskAsync(dto);
+            
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Success,
+                Summary = "Success",
+                Detail = "Task scheduled successfully",
+                Duration = 3000
+            });
+
+            DialogService.Close(true);
+        }
+        catch (Exception)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error",
+                Detail = "Failed to schedule task",
+                Duration = 4000
+            });
+        }
+    }
+
+    public class FormModel
+    {
+        public string Title { get; set; } = string.Empty;
+        public DateTime DueDate { get; set; }
+        public int? LeadId { get; set; }
+        public int? CustomerId { get; set; }
+    }
+
+    public class DropdownItem
+    {
+        public int Id { get; set; }
+        public string DisplayName { get; set; } = string.Empty;
+    }
+}

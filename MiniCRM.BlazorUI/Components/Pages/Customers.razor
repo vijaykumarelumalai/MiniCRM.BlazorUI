@@ -1,0 +1,266 @@
+@page "/customers"
+@inject ICustomerClientService CustomerService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Style="margin-bottom: 24px;">
+    <RadzenText TextStyle="TextStyle.H4" Style="font-weight: 700; margin: 0;">Customers Management</RadzenText>
+    <RadzenBreadCrumb>
+        <RadzenBreadCrumbItem Text="Dashboard" Path="/" />
+        <RadzenBreadCrumbItem Text="Customers" />
+    </RadzenBreadCrumb>
+</RadzenStack>
+
+<!-- Reusable Toolbar Component -->
+<Toolbar>
+    <LeftContent>
+        <!-- Reusable SearchBar Component -->
+        <SearchBar Placeholder="Search by number, name, company..." OnSearch="OnSearch" />
+        
+        <!-- Toggle Filter Panel Button -->
+        <RadzenButton Icon="filter_alt" 
+                      Text="@(_showFilters ? "Hide Filters" : "Show Filters")" 
+                      ButtonStyle="ButtonStyle.Light" 
+                      Click="@(() => _showFilters = !_showFilters)" 
+                      Style="border-radius: 6px; height: 38px;" />
+    </LeftContent>
+    <RightContent>
+        <RadzenButton Icon="add" 
+                      Text="Add Customer" 
+                      ButtonStyle="ButtonStyle.Primary" 
+                      Click="AddCustomer" 
+                      Style="border-radius: 6px; height: 38px;" />
+    </RightContent>
+</Toolbar>
+
+@if (_showFilters)
+{
+    <!-- Reusable FilterPanel Component -->
+    <FilterPanel ShowClearButton="true" OnClear="ClearFilters">
+        <RadzenStack Gap="4px" Style="width: 250px;">
+            <RadzenText TextStyle="TextStyle.Caption" Style="color: var(--rz-text-secondary-color); font-weight: 600;">Customer Type</RadzenText>
+            <RadzenDropDown TValue="CustomerType?" 
+                            Value="@_selectedTypeFilter" 
+                            ValueChanged="OnTypeFilterChanged" 
+                            Data="@_typeFilterOptions" 
+                            Placeholder="Filter by Type" 
+                            Style="width: 100%; border-radius: 6px; height: 38px;" />
+        </RadzenStack>
+    </FilterPanel>
+}
+
+<LoadingSpinner IsLoading="@_isLoading" Message="Loading customers data..." />
+
+@if (!_isLoading)
+{
+    @if (!_filteredCustomers.Any())
+    {
+        <!-- Reusable EmptyState Component -->
+        <EmptyState Icon="people_outline" 
+                    Title="No Customers Found" 
+                    Description="There are no customers matching your search parameters or type filters." 
+                    ShowActionButton="true" 
+                    ActionButtonText="Add New Customer" 
+                    OnAction="AddCustomer" />
+    }
+    else
+    {
+        <!-- Data Grid Wrapper -->
+        <RadzenCard Style="border-radius: 12px; padding: 0; box-shadow: 0 4px 15px rgba(0,0,0,0.02); overflow: hidden; border: 1px solid var(--rz-border-color);">
+            <RadzenDataGrid Data="@_filteredCustomers" 
+                            TItem="CustomerDto" 
+                            AllowPaging="true" 
+                            PageSize="10" 
+                            AllowSorting="true" 
+                            AllowFiltering="false" 
+                            PagerHorizontalAlign="HorizontalAlign.Right" 
+                            Density="Density.Default" 
+                            Style="border: none;">
+                <Columns>
+                    <RadzenDataGridColumn Property="CustomerNumber" Title="Number" Width="110px" Frozen="true" />
+                    <RadzenDataGridColumn Property="Name" Title="Name" />
+                    <RadzenDataGridColumn Property="Company" Title="Company" />
+                    <RadzenDataGridColumn Property="Email" Title="Email" />
+                    <RadzenDataGridColumn Property="Phone" Title="Phone" Width="150px" />
+                    
+                    <RadzenDataGridColumn Property="CustomerType" Title="Type" Width="130px">
+                        <Template Context="customer">
+                            @if (customer.CustomerType == CustomerType.Corporate)
+                            {
+                                <RadzenBadge Text="Corporate" BadgeStyle="BadgeStyle.Success" />
+                            }
+                            else
+                            {
+                                <RadzenBadge Text="Individual" BadgeStyle="BadgeStyle.Light" />
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    
+                    <RadzenDataGridColumn Property="CreatedDate" Title="Created" Width="130px" FormatString="{0:d}" />
+                    
+                    <RadzenDataGridColumn TItem="CustomerDto" Title="Actions" Width="150px" TextAlign="TextAlign.Center">
+                        <Template Context="customer">
+                            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Center" Gap="6px">
+                                <RadzenButton Icon="edit" 
+                                              ButtonStyle="ButtonStyle.Warning" 
+                                              Size="ButtonSize.Medium" 
+                                              Click="@(() => EditCustomer(customer))" 
+                                              Tooltip="Edit Customer" 
+                                              Style="border-radius: 4px; padding: 0 8px;" />
+                                <RadzenButton Icon="delete" 
+                                              ButtonStyle="ButtonStyle.Danger" 
+                                              Size="ButtonSize.Medium" 
+                                              Click="@(() => DeleteCustomer(customer))" 
+                                              Tooltip="Delete Customer" 
+                                              Style="border-radius: 4px; padding: 0 8px;" />
+                            </RadzenStack>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </RadzenCard>
+    }
+}
+
+@code {
+    private bool _isLoading = true;
+    private bool _showFilters = false;
+    private IEnumerable<CustomerDto> _customers = [];
+    private IEnumerable<CustomerDto> _filteredCustomers = [];
+    
+    private string _searchText = string.Empty;
+    private CustomerType? _selectedTypeFilter = null;
+
+    private readonly List<CustomerType?> _typeFilterOptions = [null, CustomerType.Individual, CustomerType.Corporate];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        try
+        {
+            _customers = await CustomerService.GetAllCustomersAsync();
+            ApplyFilters();
+        }
+        catch (Exception)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Fetch Error",
+                Detail = "Could not load customers from API. Ensure backend is running.",
+                Duration = 4000
+            });
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void ApplyFilters()
+    {
+        _filteredCustomers = _customers;
+
+        if (!string.IsNullOrWhiteSpace(_searchText))
+        {
+            _filteredCustomers = _filteredCustomers.Where(c =>
+                c.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                c.Company.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                c.Email.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                c.CustomerNumber.Contains(_searchText, StringComparison.OrdinalIgnoreCase)
+            );
+        }
+
+        if (_selectedTypeFilter.HasValue)
+        {
+            _filteredCustomers = _filteredCustomers.Where(c => c.CustomerType == _selectedTypeFilter.Value);
+        }
+    }
+
+    private void OnSearch(string searchText)
+    {
+        _searchText = searchText;
+        ApplyFilters();
+    }
+
+    private void OnTypeFilterChanged(CustomerType? value)
+    {
+        _selectedTypeFilter = value;
+        ApplyFilters();
+    }
+
+    private void ClearFilters()
+    {
+        _searchText = string.Empty;
+        _selectedTypeFilter = null;
+        ApplyFilters();
+    }
+
+    private async Task AddCustomer()
+    {
+        var result = await DialogService.OpenAsync<CustomerDialog>("Add New Customer",
+            new Dictionary<string, object?> { { "CustomerId", 0 } },
+            new DialogOptions { Width = "600px", Resizable = false, Draggable = false });
+
+        if (result == true)
+        {
+            await LoadData();
+        }
+    }
+
+    private async Task EditCustomer(CustomerDto customer)
+    {
+        var result = await DialogService.OpenAsync<CustomerDialog>($"Edit Customer: {customer.CustomerNumber}",
+            new Dictionary<string, object?> { { "CustomerId", customer.Id } },
+            new DialogOptions { Width = "600px", Resizable = false, Draggable = false });
+
+        if (result == true)
+        {
+            await LoadData();
+        }
+    }
+
+    private async Task DeleteCustomer(CustomerDto customer)
+    {
+        var confirm = await DialogService.OpenAsync<ConfirmDialog>("Confirm Deletion",
+            new Dictionary<string, object?> { 
+                { "Message", $"Are you sure you want to permanently delete customer '{customer.Name}' ({customer.CustomerNumber})?" },
+                { "ConfirmText", "Delete" }
+            },
+            new DialogOptions { Width = "400px" });
+
+        if (confirm == true)
+        {
+            try
+            {
+                var success = await CustomerService.DeleteCustomerAsync(customer.Id);
+                if (success)
+                {
+                    NotificationService.Notify(new NotificationMessage
+                    {
+                        Severity = NotificationSeverity.Success,
+                        Summary = "Customer Deleted",
+                        Detail = "The customer record has been deleted successfully.",
+                        Duration = 3000
+                    });
+                    await LoadData();
+                }
+            }
+            catch (Exception ex)
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Error,
+                    Summary = "Delete Failed",
+                    Detail = ex.Message,
+                    Duration = 4000
+                });
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+@if (IsLoading)
+{
+    <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 200px; width: 100%; gap: 1rem;">
+        <RadzenProgressBarCircular ProgressBarStyle="ProgressBarStyle.Primary" Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+        <RadzenText TextStyle="TextStyle.Body2" Style="color: var(--rz-text-secondary-color);">@Message</RadzenText>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsLoading { get; set; } = true;
+
+    [Parameter]
+    public string Message { get; set; } = "Loading data, please wait...";
+}

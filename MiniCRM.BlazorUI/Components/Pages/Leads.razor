@@ -1,0 +1,342 @@
+@page "/leads"
+@inject ILeadClientService LeadService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Style="margin-bottom: 24px;">
+    <RadzenText TextStyle="TextStyle.H4" Style="font-weight: 700; margin: 0;">Leads Management</RadzenText>
+    <RadzenBreadCrumb>
+        <RadzenBreadCrumbItem Text="Dashboard" Path="/" />
+        <RadzenBreadCrumbItem Text="Leads" />
+    </RadzenBreadCrumb>
+</RadzenStack>
+
+<!-- Reusable Toolbar Component -->
+<Toolbar>
+    <LeftContent>
+        <!-- Reusable SearchBar Component -->
+        <SearchBar Placeholder="Search by number, name, company..." OnSearch="OnSearch" />
+        
+        <!-- Toggle Filter Panel Button -->
+        <RadzenButton Icon="filter_alt" 
+                      Text="@(_showFilters ? "Hide Filters" : "Show Filters")" 
+                      ButtonStyle="ButtonStyle.Light" 
+                      Click="@(() => _showFilters = !_showFilters)" 
+                      Style="border-radius: 6px; height: 38px;" />
+    </LeftContent>
+    <RightContent>
+        <RadzenButton Icon="add" 
+                      Text="Add Lead" 
+                      ButtonStyle="ButtonStyle.Primary" 
+                      Click="AddLead" 
+                      Style="border-radius: 6px; height: 38px;" />
+    </RightContent>
+</Toolbar>
+
+@if (_showFilters)
+{
+    <!-- Reusable FilterPanel Component -->
+    <FilterPanel ShowClearButton="true" OnClear="ClearFilters">
+        <RadzenStack Gap="4px" Style="width: 250px;">
+            <RadzenText TextStyle="TextStyle.Caption" Style="color: var(--rz-text-secondary-color); font-weight: 600;">Status</RadzenText>
+            <RadzenDropDown TValue="LeadStatus?" 
+                            Value="@_selectedStatusFilter" 
+                            ValueChanged="OnStatusFilterChanged" 
+                            Data="@_statusFilterOptions" 
+                            Placeholder="Filter by Status" 
+                            Style="width: 100%; border-radius: 6px; height: 38px;" />
+        </RadzenStack>
+    </FilterPanel>
+}
+
+<LoadingSpinner IsLoading="@_isLoading" Message="Loading leads data..." />
+
+@if (!_isLoading)
+{
+    @if (!_filteredLeads.Any())
+    {
+        <!-- Reusable EmptyState Component -->
+        <EmptyState Icon="assignment" 
+                    Title="No Leads Found" 
+                    Description="There are no leads matching your search parameters or status filters." 
+                    ShowActionButton="true" 
+                    ActionButtonText="Add New Lead" 
+                    OnAction="AddLead" />
+    }
+    else
+    {
+        <!-- Data Grid Wrapper -->
+        <RadzenCard Style="border-radius: 12px; padding: 0; box-shadow: 0 4px 15px rgba(0,0,0,0.02); overflow: hidden; border: 1px solid var(--rz-border-color);">
+            <RadzenDataGrid Data="@_filteredLeads" 
+                            TItem="LeadDto" 
+                            AllowPaging="true" 
+                            PageSize="10" 
+                            AllowSorting="true" 
+                            AllowFiltering="false" 
+                            PagerHorizontalAlign="HorizontalAlign.Right" 
+                            Density="Density.Default" 
+                            Style="border: none;">
+                <Columns>
+                    <RadzenDataGridColumn Property="LeadNumber" Title="Number" Width="110px" Frozen="true" />
+                    <RadzenDataGridColumn Property="Name" Title="Name" />
+                    <RadzenDataGridColumn Property="Company" Title="Company" />
+                    <RadzenDataGridColumn Property="Email" Title="Email" />
+                    <RadzenDataGridColumn Property="Phone" Title="Phone" Width="150px" />
+                    
+                    <RadzenDataGridColumn Property="Status" Title="Status" Width="130px">
+                        <Template Context="lead">
+                            @switch (lead.Status)
+                            {
+                                case LeadStatus.New:
+                                    <RadzenBadge Text="New" BadgeStyle="BadgeStyle.Info" />
+                                    break;
+                                case LeadStatus.Contacted:
+                                    <RadzenBadge Text="Contacted" BadgeStyle="BadgeStyle.Warning" />
+                                    break;
+                                case LeadStatus.Qualified:
+                                    <RadzenBadge Text="Qualified" BadgeStyle="BadgeStyle.Success" />
+                                    break;
+                                case LeadStatus.Lost:
+                                    <RadzenBadge Text="Lost" BadgeStyle="BadgeStyle.Danger" />
+                                    break;
+                                case LeadStatus.Converted:
+                                    <RadzenBadge Text="Converted" BadgeStyle="BadgeStyle.Primary" />
+                                    break;
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    
+                    <RadzenDataGridColumn Property="CreatedDate" Title="Created" Width="130px" FormatString="{0:d}" />
+                    
+                    <RadzenDataGridColumn TItem="LeadDto" Title="Actions" Width="200px" TextAlign="TextAlign.Center">
+                        <Template Context="lead">
+                            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Center" Gap="6px">
+                                @if (lead.Status != LeadStatus.Converted)
+                                {
+                                    <!-- Convert Button -->
+                                    <RadzenButton Icon="transform" 
+                                                  ButtonStyle="ButtonStyle.Primary" 
+                                                  Size="ButtonSize.Medium" 
+                                                  Click="@(() => ConvertLead(lead))" 
+                                                  Tooltip="Convert to Customer" 
+                                                  Style="border-radius: 4px; padding: 0 8px;" />
+                                }
+                                <RadzenButton Icon="edit" 
+                                              ButtonStyle="ButtonStyle.Warning" 
+                                              Size="ButtonSize.Medium" 
+                                              Click="@(() => EditLead(lead))" 
+                                              Tooltip="Edit Lead" 
+                                              Style="border-radius: 4px; padding: 0 8px;" />
+                                <RadzenButton Icon="delete" 
+                                              ButtonStyle="ButtonStyle.Danger" 
+                                              Size="ButtonSize.Medium" 
+                                              Click="@(() => DeleteLead(lead))" 
+                                              Tooltip="Delete Lead" 
+                                              Style="border-radius: 4px; padding: 0 8px;" />
+                            </RadzenStack>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </RadzenCard>
+    }
+}
+
+@code {
+    private bool _isLoading = true;
+    private bool _showFilters = false;
+    private IEnumerable<LeadDto> _leads = [];
+    private IEnumerable<LeadDto> _filteredLeads = [];
+    
+    private string _searchText = string.Empty;
+    private LeadStatus? _selectedStatusFilter = null;
+
+    private readonly List<LeadStatus?> _statusFilterOptions = 
+        [null, LeadStatus.New, LeadStatus.Contacted, LeadStatus.Qualified, LeadStatus.Lost, LeadStatus.Converted];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        try
+        {
+            _leads = await LeadService.GetAllLeadsAsync();
+            ApplyFilters();
+        }
+        catch (Exception)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Fetch Error",
+                Detail = "Could not load leads from API. Ensure backend is running.",
+                Duration = 4000
+            });
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void ApplyFilters()
+    {
+        _filteredLeads = _leads;
+
+        if (!string.IsNullOrWhiteSpace(_searchText))
+        {
+            _filteredLeads = _filteredLeads.Where(l =>
+                l.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                l.Company.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                l.Email.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                l.LeadNumber.Contains(_searchText, StringComparison.OrdinalIgnoreCase)
+            );
+        }
+
+        if (_selectedStatusFilter.HasValue)
+        {
+            _filteredLeads = _filteredLeads.Where(l => l.Status == _selectedStatusFilter.Value);
+        }
+    }
+
+    private void OnSearch(string searchText)
+    {
+        _searchText = searchText;
+        ApplyFilters();
+    }
+
+    private void OnStatusFilterChanged(LeadStatus? value)
+    {
+        _selectedStatusFilter = value;
+        ApplyFilters();
+    }
+
+    private void ClearFilters()
+    {
+        _searchText = string.Empty;
+        _selectedStatusFilter = null;
+        ApplyFilters();
+    }
+
+    private async Task AddLead()
+    {
+        var result = await DialogService.OpenAsync<LeadDialog>("Add New Lead",
+            new Dictionary<string, object?> { { "LeadId", 0 } },
+            new DialogOptions { Width = "600px", Resizable = false, Draggable = false });
+
+        if (result == true)
+        {
+            await LoadData();
+        }
+    }
+
+    private async Task EditLead(LeadDto lead)
+    {
+        var result = await DialogService.OpenAsync<LeadDialog>($"Edit Lead: {lead.LeadNumber}",
+            new Dictionary<string, object?> { { "LeadId", lead.Id } },
+            new DialogOptions { Width = "600px", Resizable = false, Draggable = false });
+
+        if (result == true)
+        {
+            await LoadData();
+        }
+    }
+
+    private async Task DeleteLead(LeadDto lead)
+    {
+        var confirm = await DialogService.OpenAsync<ConfirmDialog>("Confirm Deletion",
+            new Dictionary<string, object?> { 
+                { "Message", $"Are you sure you want to permanently delete lead '{lead.Name}' ({lead.LeadNumber})?" },
+                { "ConfirmText", "Delete" }
+            },
+            new DialogOptions { Width = "400px" });
+
+        if (confirm == true)
+        {
+            try
+            {
+                var success = await LeadService.DeleteLeadAsync(lead.Id);
+                if (success)
+                {
+                    NotificationService.Notify(new NotificationMessage
+                    {
+                        Severity = NotificationSeverity.Success,
+                        Summary = "Lead Deleted",
+                        Detail = "The lead has been removed successfully.",
+                        Duration = 3000
+                    });
+                    await LoadData();
+                }
+            }
+            catch (Exception ex)
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Error,
+                    Summary = "Delete Failed",
+                    Detail = ex.Message,
+                    Duration = 4000
+                });
+            }
+        }
+    }
+
+    private async Task ConvertLead(LeadDto lead)
+    {
+        // Ask user to choose CustomerType in a quick dialog before converting
+        CustomerType selectedType = CustomerType.Individual;
+        
+        var convertResult = await DialogService.OpenAsync("Convert Lead to Customer", ds =>
+            @<RadzenStack Gap="1.5rem" Style="padding: 10px;">
+                <RadzenText TextStyle="TextStyle.Body1">
+                    Convert <strong>@lead.Name</strong> (@lead.Company) to a Customer record?
+                </RadzenText>
+                
+                <RadzenStack Gap="0.5rem">
+                    <RadzenLabel Text="Customer Type" Style="font-weight: 500;" />
+                    <RadzenDropDown TValue="CustomerType" @bind-Value="@selectedType" Data="@(Enum.GetValues(typeof(CustomerType)))" Style="width: 100%; border-radius: 6px;" />
+                </RadzenStack>
+                
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="12px">
+                    <RadzenButton Text="Cancel" Click="@(() => ds.Close(false))" ButtonStyle="ButtonStyle.Light" Style="border-radius: 6px;" />
+                    <RadzenButton Text="Convert" Icon="transform" Click="@(() => ds.Close(true))" ButtonStyle="ButtonStyle.Success" Style="border-radius: 6px;" />
+                </RadzenStack>
+            </RadzenStack>,
+            new DialogOptions { Width = "450px" });
+
+        if (convertResult == true)
+        {
+            _isLoading = true;
+            try
+            {
+                var customer = await LeadService.ConvertLeadToCustomerAsync(lead.Id, selectedType);
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Success,
+                    Summary = "Lead Converted",
+                    Detail = $"Successfully converted to Customer: {customer.CustomerNumber}",
+                    Duration = 4000
+                });
+                await LoadData(); // Auto refresh
+            }
+            catch (Exception ex)
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Error,
+                    Summary = "Conversion Failed",
+                    Detail = ex.Message,
+                    Duration = 4000
+                });
+            }
+            finally
+            {
+                _isLoading = false;
+            }
+        }
+    }
+}

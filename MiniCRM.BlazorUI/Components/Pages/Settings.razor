@@ -1,0 +1,185 @@
+@page "/settings"
+@inject ISettingsClientService SettingsService
+@inject NotificationService NotificationService
+@inject IJSRuntime JSRuntime
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Style="margin-bottom: 24px;">
+    <RadzenText TextStyle="TextStyle.H4" Style="font-weight: 700; margin: 0;">Settings</RadzenText>
+    <RadzenBreadCrumb>
+        <RadzenBreadCrumbItem Text="Dashboard" Path="/" />
+        <RadzenBreadCrumbItem Text="Settings" />
+    </RadzenBreadCrumb>
+</RadzenStack>
+
+<LoadingSpinner IsLoading="@_isLoading" Message="Loading configurations..." />
+
+@if (!_isLoading)
+{
+    <RadzenRow>
+        <RadzenColumn Size="12" SizeLG="8">
+            <RadzenCard Style="border-radius: 12px; padding: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.02);">
+                <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+                    <RadzenIcon Icon="settings" Style="color: var(--rz-primary);" /> Company Settings
+                </RadzenText>
+                
+                <RadzenTemplateForm TItem="SettingsDto" Data="@_model" Submit="OnSubmit">
+                    <RadzenStack Gap="1.5rem">
+                        <!-- Company Name -->
+                        <RadzenStack Gap="0.5rem">
+                            <RadzenLabel Text="Company Name" Component="CompanyName" Style="font-weight: 500;" />
+                            <RadzenTextBox @bind-Value="@_model.CompanyName" Name="CompanyName" Style="width: 100%; border-radius: 6px;" />
+                            <RadzenRequiredValidator Component="CompanyName" Text="Company name is required" Style="position: absolute;" />
+                            <RadzenLengthValidator Component="CompanyName" Max="100" Text="Company name cannot exceed 100 characters" Style="position: absolute;" />
+                        </RadzenStack>
+
+                        <!-- Address -->
+                        <RadzenStack Gap="0.5rem">
+                            <RadzenLabel Text="Address" Component="Address" Style="font-weight: 500;" />
+                            <RadzenTextArea @bind-Value="@_model.Address" Name="Address" Rows="2" Style="width: 100%; border-radius: 6px;" />
+                            <RadzenRequiredValidator Component="Address" Text="Address is required" Style="position: absolute;" />
+                            <RadzenLengthValidator Component="Address" Max="200" Text="Address cannot exceed 200 characters" Style="position: absolute;" />
+                        </RadzenStack>
+
+                        <RadzenRow>
+                            <!-- Phone -->
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenStack Gap="0.5rem">
+                                    <RadzenLabel Text="Phone" Component="Phone" Style="font-weight: 500;" />
+                                    <RadzenTextBox @bind-Value="@_model.Phone" Name="Phone" Style="width: 100%; border-radius: 6px;" />
+                                    <RadzenRequiredValidator Component="Phone" Text="Phone number is required" Style="position: absolute;" />
+                                    <RadzenLengthValidator Component="Phone" Max="20" Text="Phone number cannot exceed 20 characters" Style="position: absolute;" />
+                                </RadzenStack>
+                            </RadzenColumn>
+
+                            <!-- Email -->
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenStack Gap="0.5rem">
+                                    <RadzenLabel Text="Email" Component="Email" Style="font-weight: 500;" />
+                                    <RadzenTextBox @bind-Value="@_model.Email" Name="Email" Style="width: 100%; border-radius: 6px;" />
+                                    <RadzenRequiredValidator Component="Email" Text="Email is required" Style="position: absolute;" />
+                                    <RadzenEmailValidator Component="Email" Text="Provide a valid email address" Style="position: absolute;" />
+                                    <RadzenLengthValidator Component="Email" Max="100" Text="Email cannot exceed 100 characters" Style="position: absolute;" />
+                                </RadzenStack>
+                            </RadzenColumn>
+                        </RadzenRow>
+
+                        <RadzenRow>
+                            <!-- Theme Selection -->
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenStack Gap="0.5rem">
+                                    <RadzenLabel Text="Application Theme" Component="Theme" Style="font-weight: 500;" />
+                                    <RadzenDropDown TValue="ThemeName" @bind-Value="@_model.Theme" Data="@(Enum.GetValues(typeof(ThemeName)))" Name="Theme" Style="width: 100%; border-radius: 6px;" />
+                                </RadzenStack>
+                            </RadzenColumn>
+
+                            <!-- Default Lead Status -->
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenStack Gap="0.5rem">
+                                    <RadzenLabel Text="Default Lead Status" Component="DefaultStatus" Style="font-weight: 500;" />
+                                    <RadzenDropDown TValue="LeadStatus" @bind-Value="@_model.DefaultStatus" Data="@(Enum.GetValues(typeof(LeadStatus)))" Name="DefaultStatus" Style="width: 100%; border-radius: 6px;" />
+                                </RadzenStack>
+                            </RadzenColumn>
+                        </RadzenRow>
+
+                        <!-- Save Button -->
+                        <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Start" Style="margin-top: 15px;">
+                            <RadzenButton Text="Save Settings" Icon="save" ButtonType="ButtonType.Submit" ButtonStyle="ButtonStyle.Primary" Style="border-radius: 6px; padding: 0 24px; height: 40px;" />
+                        </RadzenStack>
+                    </RadzenStack>
+                </RadzenTemplateForm>
+            </RadzenCard>
+        </RadzenColumn>
+
+        <!-- Theme Preview Info Card -->
+        <RadzenColumn Size="12" SizeLG="4">
+            <RadzenCard Style="border-radius: 12px; padding: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); height: 100%; background: linear-gradient(135deg, var(--rz-primary-darker) 0%, var(--rz-primary) 100%); color: #ffffff;">
+                <RadzenText TextStyle="TextStyle.H6" Style="font-weight: 600; color: #ffffff; margin-bottom: 12px;">Visual Theme Customization</RadzenText>
+                <RadzenText TextStyle="TextStyle.Body2" Style="color: rgba(255,255,255,0.85); line-height: 1.6; margin-bottom: 20px;">
+                    Apex CRM integrates native Radzen styling themes. Changing the theme will instantly update layout colors, border styling, card backgrounds, and button styles.
+                </RadzenText>
+                <RadzenStack Gap="8px">
+                    <RadzenText TextStyle="TextStyle.Caption" Style="color: rgba(255,255,255,0.6); font-weight: 600; text-transform: uppercase;">Available Themes</RadzenText>
+                    <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="6px">
+                        @foreach (var theme in Enum.GetNames(typeof(ThemeName)))
+                        {
+                            <RadzenBadge Text="@theme" BadgeStyle="BadgeStyle.Light" IsPill="true" />
+                        }
+                    </RadzenStack>
+                </RadzenStack>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+}
+
+@code {
+    private bool _isLoading = true;
+    private SettingsDto _model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _model = await SettingsService.GetSettingsAsync();
+        }
+        catch (Exception)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Fetch Error",
+                Detail = "Could not load settings from API. Ensure backend is running.",
+                Duration = 4000
+            });
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task OnSubmit()
+    {
+        _isLoading = true;
+        try
+        {
+            var success = await SettingsService.UpdateSettingsAsync(_model);
+            if (success)
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Success,
+                    Summary = "Settings Saved",
+                    Detail = "Company configuration has been successfully updated.",
+                    Duration = 3000
+                });
+
+                // Apply theme immediately via JS
+                await JSRuntime.InvokeVoidAsync("window.setTheme", _model.Theme.ToString());
+            }
+            else
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Warning,
+                    Summary = "Update Incomplete",
+                    Detail = "No settings record was found or updated.",
+                    Duration = 3000
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Save Failed",
+                Detail = ex.Message,
+                Duration = 4000
+            });
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

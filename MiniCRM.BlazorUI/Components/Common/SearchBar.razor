@@ -1,0 +1,53 @@
+<div style="display: flex; align-items: center; width: 100%; max-width: 400px; gap: 8px;">
+    <div style="position: relative; flex-grow: 1;">
+        <RadzenTextBox Placeholder="@Placeholder" 
+                       Value="@SearchText" 
+                       ValueChanged="@OnTextChanged"
+                       @onkeypress="HandleKeyPress"
+                       Style="width: 100%; padding-left: 36px; padding-right: 32px; border-radius: 6px; height: 38px;" />
+        <RadzenIcon Icon="search" Style="position: absolute; left: 10px; top: 10px; color: var(--rz-text-secondary-color); font-size: 18px;" />
+        @if (!string.IsNullOrEmpty(SearchText))
+        {
+            <RadzenButton Icon="close" 
+                          ButtonStyle="ButtonStyle.Light" 
+                          Click="ClearSearch" 
+                          Style="position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; padding: 0; min-width: 0; border-radius: 50%; background: transparent; border: none; color: var(--rz-text-secondary-color);" />
+        }
+    </div>
+    <RadzenButton Icon="search" Click="TriggerSearch" ButtonStyle="ButtonStyle.Secondary" Style="border-radius: 6px; height: 38px;" />
+</div>
+
+@code {
+    [Parameter]
+    public string Placeholder { get; set; } = "Search...";
+
+    [Parameter]
+    public EventCallback<string> OnSearch { get; set; }
+
+    private string SearchText { get; set; } = string.Empty;
+
+    private async Task OnTextChanged(string value)
+    {
+        SearchText = value;
+        // Optionally trigger instantly or on click/enter
+    }
+
+    private async Task HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await TriggerSearch();
+        }
+    }
+
+    private async Task TriggerSearch()
+    {
+        await OnSearch.InvokeAsync(SearchText);
+    }
+
+    private async Task ClearSearch()
+    {
+        SearchText = string.Empty;
+        await OnSearch.InvokeAsync(SearchText);
+    }
+}
